@@ -1,0 +1,15 @@
+{
+  "name": "mapforma",
+  "version": "0.1.0",
+  "description": "Mapforma - Data Conversion & Mapping Studio (XML, JSON, YAML)",
+  "private": true,
+  "type": "commonjs",
+  "scripts": {
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=26"
+  },
+  "author": "Amina Aamrani",
+  "license": "UNLICENSED"
+}
