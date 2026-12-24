@@ -55,3 +55,8 @@ Les deux méthodes refusent les DTD, les entités non définies, les balises mal
 Avec `007`, aucune erreur n'est signalée, mais les données diffèrent. Mettre la valeur entre guillemets (`"007"`) pour la conserver comme texte.
 
 Sur les valeurs YAML testées, chaque méthode relit correctement le YAML généré par l'autre.
+## Validation XSD
+
+La validation utilise `libxml2-wasm` et suit la norme XSD 1.0 (XSD 1.1 non pris en charge).
+Les DTD sont refusées. Les fichiers externes référencés par `xsd:include` ou
+`xsd:import` ne sont pas chargés.
