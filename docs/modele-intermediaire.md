@@ -68,3 +68,29 @@ Error <|-- FormatError
 FormatAdapter ..> FormatError : lève
 @enduml
 ```
+
+## Analyseur XML manuel
+
+`ManualXmlAdapter.parse()` renvoie `{ model, notices }`. Le générateur est prévu à l’étape 6.3.
+
+| Construction | Comportement |
+|---|---|
+| Déclaration XML | Acceptée, non conservée ; `encoding` n’est pas interprété |
+| Commentaires | Ignorés, avec une notice |
+| Instructions de traitement | Ignorées, avec une notice |
+| CDATA | Lu comme du texte, avec une notice |
+| Entités | Les cinq standards et les références numériques ; les autres sont refusées |
+| DOCTYPE et DTD | Refusés (protection XXE) |
+| Élément vide | Chaîne vide `""` |
+| Fins de ligne | Converties en `\n` |
+| Profondeur | 100 niveaux du modèle au maximum |
+| Erreurs | `FormatError`, avec ligne et colonne pour les erreurs de syntaxe |
+
+### Limites
+
+- Les valeurs restent des chaînes.
+- Un `null` écrit en `<a/>` sera relu `""`.
+- Les blancs entre éléments sont traités comme de l’indentation s’il n’y a aucun autre texte. Ainsi, l’espace dans `<p><b>A</b> <i>B</i></p>` est perdu, sans notice.
+- L’attribut `xml:space` n’est pas interprété.
+- Des éléments répétés non contigus sont regroupés : leur ordre est perdu, avec une notice.
+- Les préfixes d’espaces de noms non déclarés ne sont pas détectés.
