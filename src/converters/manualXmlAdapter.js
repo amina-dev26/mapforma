@@ -4,11 +4,9 @@ const { FormatError } = require('./formatError');
 const { ParsedDocument } = require('./parsedDocument');
 const { JsonAdapter, MAX_DEPTH } = require('./jsonAdapter');
 
-const NAME_START = ':A-Z_a-z\\u00C0-\\u00D6\\u00D8-\\u00F6\\u00F8-\\u02FF\\u0370-\\u037D' +
-  '\\u037F-\\u1FFF\\u200C-\\u200D\\u2070-\\u218F\\u2C00-\\u2FEF\\u3001-\\uD7FF' +
-  '\\uF900-\\uFDCF\\uFDF0-\\uFFFD\\u{10000}-\\u{EFFFF}';
-const NAME = new RegExp(`[${NAME_START}][${NAME_START}\\-.0-9\\u00B7\\u0300-\\u036F\\u203F-\\u2040]*`, 'uy');
-const INVALID_CHAR = /[^\t\n\r\u0020-\uD7FF\uE000-\uFFFD\u{10000}-\u{10FFFF}]/u;
+const {
+  NAME, INVALID_CHAR, isObject, isXmlName, buildValue, modelDepth, chooseRoot,
+} = require('./xmlModel');
 const DECLARATION = /^<\?xml\s+version\s*=\s*("1\.\d+"|'1\.\d+')(\s+encoding\s*=\s*("[A-Za-z][\w.-]*"|'[A-Za-z][\w.-]*'))?(\s+standalone\s*=\s*("(yes|no)"|'(yes|no)'))?\s*\?>/;
 const ENTITIES = new Map([['lt', '<'], ['gt', '>'], ['amp', '&'], ['apos', "'"], ['quot', '"']]);
 const isBlank = (text) => /^[ \t\n]*$/.test(text);
@@ -153,7 +151,7 @@ class XmlReader {
       this.expect('>');
       this.readContent(name, level, parts);
     }
-    return [name, this.buildValue(attributes, parts)];
+    return [name, buildValue(attributes, parts, this.notices)];
   }
 
   readContent(name, level, parts) {
@@ -200,63 +198,14 @@ class XmlReader {
     }
   }
 
-  buildValue(attributes, parts) {
-    const children = parts.filter((part) => part.name !== undefined);
-    const result = Object.assign(Object.create(null), attributes);
-    const hasAttributes = Object.keys(attributes).length > 0;
-
-    if (children.length === 0) {
-      const text = parts.map((part) => part.text).join('');
-      if (!hasAttributes) return text;
-      if (text !== '') result['#text'] = text;
-      return result;
-    }
-
-    if (parts.some((part) => part.significant)) {
-      result['#mixed'] = parts.map((part) => {
-        if (part.name === undefined) return part.text;
-        const element = Object.create(null);
-        element[part.name] = part.value;
-        return element;
-      });
-      return result;
-    }
-
-    const groups = new Map();
-    let previous;
-    for (const { name, value } of children) {
-      if (!groups.has(name)) groups.set(name, []);
-      else if (name !== previous) {
-        this.notices.add('Ordre entre éléments répétés et autres éléments non conservé.');
-      }
-      groups.get(name).push(value);
-      previous = name;
-    }
-    for (const [name, values] of groups) {
-      result[name] = values.length === 1 ? values[0] : values;
-    }
-    return result;
-  }
-}
-
-// Nombre de niveaux d'objets et de tableaux du modèle.
-function modelDepth(value) {
-  if (value === null || typeof value !== 'object') return 0;
-  return 1 + Object.values(value).reduce((max, item) => Math.max(max, modelDepth(item)), 0);
 }
 
 // --- Génération XML ---
 
 const jsonAdapter = new JsonAdapter();
-const isObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
 
 function failWrite(message) {
   throw new FormatError('XML', 'serialize', message);
-}
-
-function isXmlName(name) {
-  NAME.lastIndex = 0;
-  return NAME.test(name) && NAME.lastIndex === name.length;
 }
 
 function checkName(name) {
@@ -343,14 +292,6 @@ function writeElement(name, value, indent) {
       : `\n${lines.map((line) => inner + line).join('\n')}\n${indent}`;
   }
   return content === '' ? `${start}/>` : `${start}>${content}</${name}>`;
-}
-
-function chooseRoot(model) {
-  const keys = isObject(model) ? Object.keys(model) : [];
-  if (keys.length === 1 && isXmlName(keys[0]) && !Array.isArray(model[keys[0]])) {
-    return [keys[0], model[keys[0]]];
-  }
-  return ['root', model];
 }
 
 class ManualXmlAdapter {
