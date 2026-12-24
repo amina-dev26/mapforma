@@ -45,8 +45,7 @@ Ces pertes surviennent à la lecture ou à l'écriture, sans notice.
 - Les deux méthodes refusent les documents multiples et les clés en double.
 - La méthode manual refuse aussi les ancres, alias, étiquettes, clés de fusion `<<`, blocs `|` et `>`, valeurs sur plusieurs lignes et collections en ligne (sauf `[]` et `{}`).
 - La méthode library accepte ces constructions. Les alias sont développés, et `<<` reste une clé ordinaire.
-- Les commentaires sont perdus. Seule la méthode manual le signale.
-
+- Les commentaires sont perdus ; les deux méthodes le signalent.
 Le détail du modèle figure dans `docs/modele-intermediaire.md`. Des exemples sont dans `examples/`.
 ## Méthodes de conversion : manual et library
 
@@ -95,3 +94,4 @@ Le contrôle est lancé à part de la conversion. Il produit :
 Chaque différence indique un chemin (ex. `$.a.n`) et sa nature : type, valeur, élément absent, élément ajouté ou ordre.
 
 Limite : une perte survenue à la lecture de la source n'apparaît que si une notice la signale. La différence entre `-0` et `0` n'est pas détectée.
+
