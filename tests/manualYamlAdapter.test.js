@@ -77,3 +77,58 @@ test('limite la profondeur à 100', () => {
   }
   refuseAll(['- '.repeat(100) + '[]']);
 });
+
+// --- Génération YAML ---
+
+const { isDeepStrictEqual } = require('node:util');
+const writes = (model, yaml) => assert.strictEqual(adapter.serialize(model), `${yaml}\n`);
+const refusedWrite = (error) =>
+  error instanceof FormatError && error.format === 'YAML' && error.operation === 'serialize';
+const roundTrips = (model) => {
+  const expected = JSON.parse(JSON.stringify(model));
+  const back = adapter.parse(adapter.serialize(model)).model;
+  assert.strictEqual(JSON.stringify(back), JSON.stringify(expected));
+};
+
+test('écrit objets et listes en blocs', () => {
+  writes({ user: { name: 'Amina', tags: ['a', 'b'] } }, 'user:\n  name: Amina\n  tags:\n    - a\n    - b');
+  writes([{ a: 1, b: null }, [true, 2]], '- a: 1\n  b: null\n- - true\n  - 2');
+});
+
+test('écrit les vides et les valeurs simples à la racine', () => {
+  writes({ a: [], b: {} }, 'a: []\nb: {}');
+  writes([], '[]');
+  writes({}, '{}');
+  writes(null, 'null');
+  writes(-0, '0');
+  writes('x', 'x');
+});
+
+test('met les chaînes ambiguës entre guillemets', () => {
+  for (const text of ['', 'true', 'True', 'null', '~', 'yes', 'on', '25', '001', '2026-12-24', '.inf', '- a', 'a: b', 'a #b', ' a', 'a ', '[1]', '&x', '*x', '!t', '|', '<<', '---']) {
+    writes(text, JSON.stringify(text));
+  }
+  writes({ 'true': '1', '<<': 'x' }, '"true": "1"\n"<<": x');
+});
+
+test('aller-retour : mêmes données et mêmes types', () => {
+  roundTrips({ s: 'l’été "ici"\n\t\\ \u0000\u007F\u0085\u2028\uFEFF\uFFFF 😀', n: [0, -3.5, 1e21, 1e-7], t: [true, false, null] });
+  roundTrips([[[]], [{}], { '': '', 'a: b': ['x', { y: [['z']] }], 1: 'un' }]);
+});
+
+test('conserve les clés sensibles', () => {
+  const model = JSON.parse('{"__proto__":{"polluted":true},"constructor":1}');
+  const back = adapter.parse(adapter.serialize(model)).model;
+  assert.deepStrictEqual(Object.keys(back), ['__proto__', 'constructor']);
+  assert.strictEqual({}.polluted, undefined);
+  assert.ok(isDeepStrictEqual(Object.getPrototypeOf(back), null));
+});
+
+test('refuse les valeurs interdites et la profondeur excessive', () => {
+  for (const model of [NaN, { a: Infinity }, { a: undefined }, new Date(), '\uD800', { '\uDC00': 1 }]) {
+    assert.throws(() => adapter.serialize(model), refusedWrite);
+  }
+  const deep = (n) => JSON.parse('['.repeat(n) + ']'.repeat(n));
+  assert.doesNotThrow(() => adapter.serialize(deep(100)));
+  assert.throws(() => adapter.serialize(deep(101)), refusedWrite);
+});

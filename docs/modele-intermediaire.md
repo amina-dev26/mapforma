@@ -125,7 +125,7 @@ Un modèle issu de JSON peut changer :
 
 ## Analyseur YAML manuel
 
-`ManualYamlAdapter.parse()` renvoie `{ model, notices }` pour un sous-ensemble de YAML. Le générateur est prévu à l’étape 6.5.
+`ManualYamlAdapter.parse()` renvoie `{ model, notices }` pour un sous-ensemble de YAML. Le générateur est décrit ci-dessous.
 
 ### Accepté
 
@@ -153,3 +153,20 @@ Un modèle issu de JSON peut changer :
 - La précision des grands nombres peut être perdue.
 - Les clés numériques sont réordonnées par JavaScript.
 - Certaines valeurs diffèrent d’autres lecteurs : `001` reste une chaîne ici, alors que `js-yaml` le lit comme un nombre.
+
+## Générateur YAML manuel
+
+`ManualYamlAdapter.serialize(model)` renvoie un document YAML ou lève une `FormatError`.
+
+- Objets et listes en blocs, indentation de 2 espaces, sans `---`.
+- Objet et tableau vides écrits `{}` et `[]`.
+- `null`, booléens et nombres écrits tels quels ; `-0` devient `0`.
+- Sans guillemets : uniquement les chaînes sans risque, commençant par une lettre ou `_`.
+- Toutes les autres chaînes, dont `true`, `yes`, `001` et les dates, sont entre guillemets doubles, avec échappements.
+- Les clés suivent les mêmes règles que les chaînes.
+- Types, nombres et profondeur : mêmes règles que `JsonAdapter`. Les surrogates isolés sont refusés.
+- Le document produit est relu et comparé au modèle avant d’être renvoyé.
+
+### Aller-retour
+
+Un modèle accepté, écrit en YAML puis relu, conserve ses données et ses types, sauf `-0` (testé sur des exemples).

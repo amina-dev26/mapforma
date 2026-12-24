@@ -2,7 +2,8 @@
 
 const { FormatError } = require('./formatError');
 const { ParsedDocument } = require('./parsedDocument');
-const { MAX_DEPTH } = require('./jsonAdapter');
+const { isDeepStrictEqual } = require('node:util');
+const { JsonAdapter, MAX_DEPTH } = require('./jsonAdapter');
 
 const INVALID_CHAR = /[^\t\n\r\u0020-\u007E\u0085\u00A0-\uD7FF\uE000-\uFFFD\u{10000}-\u{10FFFF}]/u;
 const NUMBER = /^-?(0|[1-9]\d*)(\.\d+)?([eE][+-]?\d+)?$/;
@@ -233,7 +234,85 @@ class YamlReader {
   }
 }
 
+// --- Génération YAML ---
+
+const jsonAdapter = new JsonAdapter();
+// Sans guillemets seulement pour un texte sans risque : il commence par une lettre ou « _ ».
+const PLAIN = /^[\p{L}_]([\p{L}\p{M}\p{N} _.\-/@()'’!?+]*[\p{L}\p{M}\p{N}_.\-/@()'’!?+])?$/u;
+// Mots que certains lecteurs YAML transforment en booléen ou en null.
+const RESERVED = /^(y|n|yes|no|on|off|true|false|null)$/i;
+
+function failWrite(message) {
+  throw new FormatError('YAML', 'serialize', message);
+}
+
+function writeString(text) {
+  if (/[\uD800-\uDFFF]/u.test(text)) failWrite('Caractère Unicode isolé (surrogate) refusé.');
+  if (PLAIN.test(text) && !RESERVED.test(text)) return text;
+  // JSON.stringify échappe les guillemets et les caractères de contrôle ; on complète.
+  return JSON.stringify(text).replace(
+    /[\u007F-\u009F\u2028\u2029\uFEFF\uFFFE\uFFFF]/g,
+    (char) => `\\u${char.charCodeAt(0).toString(16).padStart(4, '0')}`,
+  );
+}
+
+const isBlock = (value) => value !== null && typeof value === 'object' && Object.keys(value).length > 0;
+
+// Valeur écrite sur une seule ligne.
+function writeInline(value) {
+  if (typeof value === 'string') return writeString(value);
+  if (Array.isArray(value)) return '[]';
+  if (value !== null && typeof value === 'object') return '{}';
+  return String(value);
+}
+
+// Renvoie les lignes d'un objet ou d'une liste non vide.
+function writeBlock(value, indent) {
+  const lines = [];
+  const inner = `${indent}  `;
+  if (Array.isArray(value)) {
+    for (const item of value) {
+      if (isBlock(item)) {
+        const [first, ...rest] = writeBlock(item, inner);
+        lines.push(`${indent}- ${first.slice(inner.length)}`);
+        for (const line of rest) lines.push(line);
+      } else {
+        lines.push(`${indent}- ${writeInline(item)}`);
+      }
+    }
+  } else {
+    for (const [key, child] of Object.entries(value)) {
+      if (isBlock(child)) {
+        lines.push(`${indent}${writeString(key)}:`);
+        for (const line of writeBlock(child, inner)) lines.push(line);
+      } else {
+        lines.push(`${indent}${writeString(key)}: ${writeInline(child)}`);
+      }
+    }
+  }
+  return lines;
+}
+
 class ManualYamlAdapter {
+  serialize(model) {
+    // Mêmes contrôles de types, de nombres et de profondeur que JsonAdapter.
+    let clean;
+    try {
+      clean = jsonAdapter.parse(jsonAdapter.serialize(model)).model;
+    } catch (error) {
+      if (!(error instanceof FormatError)) throw error;
+      failWrite(error.message);
+    }
+    const lines = isBlock(clean) ? writeBlock(clean, '') : [writeInline(clean)];
+    const output = `${lines.join('\n')}\n`;
+    // Contrôle : le document produit doit redonner les mêmes données.
+    if (!isDeepStrictEqual(this.parse(output).model, clean)) {
+      failWrite('Le YAML généré ne redonne pas les mêmes données.');
+    }
+    return output;
+  }
+
+
   parse(text) {
     if (typeof text !== 'string') {
       throw new FormatError('YAML', 'parse', 'Le document doit être un texte.');
