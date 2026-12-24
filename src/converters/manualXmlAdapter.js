@@ -5,7 +5,8 @@ const { ParsedDocument } = require('./parsedDocument');
 const { JsonAdapter, MAX_DEPTH } = require('./jsonAdapter');
 
 const {
-  NAME, INVALID_CHAR, isObject, isXmlName, buildValue, modelDepth, chooseRoot,
+  NAME, INVALID_CHAR, buildValue, modelDepth, chooseRoot,
+  failWrite, escapeSegment, mixedElement, describeElement,
 } = require('./xmlModel');
 const DECLARATION = /^<\?xml\s+version\s*=\s*("1\.\d+"|'1\.\d+')(\s+encoding\s*=\s*("[A-Za-z][\w.-]*"|'[A-Za-z][\w.-]*'))?(\s+standalone\s*=\s*("(yes|no)"|'(yes|no)'))?\s*\?>/;
 const ENTITIES = new Map([['lt', '<'], ['gt', '>'], ['amp', '&'], ['apos', "'"], ['quot', '"']]);
@@ -204,84 +205,17 @@ class XmlReader {
 
 const jsonAdapter = new JsonAdapter();
 
-function failWrite(message) {
-  throw new FormatError('XML', 'serialize', message);
-}
-
-function checkName(name) {
-  if (!isXmlName(name)) failWrite(`Nom XML invalide : « ${name} »`);
-}
-
-function escapeXml(value, pattern) {
-  const text = String(value);
-  if (INVALID_CHAR.test(text)) failWrite('Caractère interdit en XML.');
-  const named = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' };
-  return text.replace(pattern, (char) => named[char] || `&#${char.charCodeAt(0)};`);
-}
-
-const escapeText = (value) => escapeXml(value, /[&<>\r]/g);
-const escapeAttribute = (value) => escapeXml(value, /[&<>"\t\n\r]/g);
-
-// Un texte composé de blancs est écrit avec une référence pour être relu comme du texte.
-function writeSegment(text) {
-  if (text === '') return '<![CDATA[]]>';
-  const escaped = escapeText(text);
-  if (!/^[ \t\n\r]*$/.test(text)) return escaped;
-  return `&#${text.charCodeAt(0)};${escapeText(text.slice(1))}`;
-}
-
 function writeMixedItem(item) {
-  if (typeof item === 'string') return writeSegment(item);
-  const keys = isObject(item) ? Object.keys(item) : [];
-  if (keys.length !== 1 || Array.isArray(item[keys[0]])) {
-    failWrite('#mixed accepte des chaînes ou des objets représentant un seul élément.');
-  }
-  return writeElement(keys[0], item[keys[0]], null);
+  if (typeof item === 'string') return escapeSegment(item);
+  const [name, value] = mixedElement(item);
+  return writeElement(name, value, null);
 }
 
 // indent vaut null à l'intérieur d'un contenu mixte : aucun blanc n'est ajouté.
 function writeElement(name, value, indent) {
-  checkName(name);
+  const { attributes, text, mixed, children } = describeElement(name, value);
   const inner = indent === null ? null : `${indent}  `;
-  let attributes = '';
-  const children = [];
-  let text = '';
-  let mixed = null;
-
-  if (Array.isArray(value)) {
-    for (const item of value) children.push(['item', item]);
-  } else if (isObject(value)) {
-    for (const [key, child] of Object.entries(value)) {
-      if (key.startsWith('@')) {
-        checkName(key.slice(1));
-        if (child === null || typeof child === 'object') {
-          failWrite(`L’attribut ${key} n’accepte qu’une valeur simple, pas null.`);
-        }
-        attributes += ` ${key.slice(1)}="${escapeAttribute(child)}"`;
-      } else if (key === '#text') {
-        if (child === null || typeof child === 'object') failWrite('#text n’accepte qu’une valeur simple.');
-        text = escapeText(child);
-      } else if (key === '#mixed') {
-        if (!Array.isArray(child)) failWrite('#mixed doit être un tableau.');
-        mixed = child;
-      } else if (Array.isArray(child)) {
-        for (const item of child) children.push([key, item]);
-      } else {
-        children.push([key, child]);
-      }
-    }
-    const hasText = Object.prototype.hasOwnProperty.call(value, '#text');
-    if (mixed && (hasText || children.length > 0)) {
-      failWrite('#mixed ne se combine ni avec #text ni avec des éléments hors du tableau.');
-    }
-    // Un tableau enfant vide compte aussi comme un élément enfant.
-    const hasElements = Object.keys(value).some((key) => !key.startsWith('@') && !key.startsWith('#'));
-    if (hasText && hasElements) failWrite('#text ne se combine pas avec des éléments enfants.');
-  } else if (value !== null) {
-    text = escapeText(value);
-  }
-
-  const start = `<${name}${attributes}`;
+  const start = `<${name}${attributes.map(([key, item]) => ` ${key}="${item}"`).join('')}`;
   let content = text;
   if (mixed) {
     content = mixed.map(writeMixedItem).join('');

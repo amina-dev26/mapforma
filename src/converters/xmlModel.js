@@ -1,5 +1,7 @@
 'use strict';
 
+const { FormatError } = require('./formatError');
+
 // Conventions XML communes aux méthodes manuelle et par bibliothèque.
 
 const NAME_START = ':A-Z_a-z\\u00C0-\\u00D6\\u00D8-\\u00F6\\u00F8-\\u02FF\\u0370-\\u037D' +
@@ -68,6 +70,82 @@ function chooseRoot(model) {
   return ['root', model];
 }
 
+// --- Règles communes de génération ---
+
+function failWrite(message) {
+  throw new FormatError('XML', 'serialize', message);
+}
+
+function checkName(name) {
+  if (!isXmlName(name)) failWrite(`Nom XML invalide : « ${name} »`);
+}
+
+function escapeXml(value, pattern) {
+  const text = String(value);
+  if (INVALID_CHAR.test(text)) failWrite('Caractère interdit en XML.');
+  const named = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' };
+  return text.replace(pattern, (char) => named[char] || `&#${char.charCodeAt(0)};`);
+}
+
+const escapeText = (value) => escapeXml(value, /[&<>\r]/g);
+const escapeAttribute = (value) => escapeXml(value, /[&<>"\t\n\r]/g);
+
+// Segment de #mixed : un texte fait de blancs est écrit avec une référence.
+function escapeSegment(text) {
+  if (text === '') return '<![CDATA[]]>';
+  if (!/^[ \t\n\r]*$/.test(text)) return escapeText(text);
+  return `&#${text.charCodeAt(0)};${escapeText(text.slice(1))}`;
+}
+
+// Élément d'un tableau #mixed : un texte, ou [nom, valeur].
+function mixedElement(item) {
+  const keys = isObject(item) ? Object.keys(item) : [];
+  if (keys.length !== 1 || Array.isArray(item[keys[0]])) {
+    failWrite('#mixed accepte des chaînes ou des objets représentant un seul élément.');
+  }
+  return [keys[0], item[keys[0]]];
+}
+
+// Vérifie une valeur du modèle et la décompose ; textes et attributs sont échappés.
+function describeElement(name, value) {
+  checkName(name);
+  const element = { attributes: [], text: '', mixed: null, children: [] };
+  if (Array.isArray(value)) {
+    for (const item of value) element.children.push(['item', item]);
+  } else if (isObject(value)) {
+    for (const [key, child] of Object.entries(value)) {
+      if (key.startsWith('@')) {
+        checkName(key.slice(1));
+        if (child === null || typeof child === 'object') {
+          failWrite(`L’attribut ${key} n’accepte qu’une valeur simple, pas null.`);
+        }
+        element.attributes.push([key.slice(1), escapeAttribute(child)]);
+      } else if (key === '#text') {
+        if (child === null || typeof child === 'object') failWrite('#text n’accepte qu’une valeur simple.');
+        element.text = escapeText(child);
+      } else if (key === '#mixed') {
+        if (!Array.isArray(child)) failWrite('#mixed doit être un tableau.');
+        element.mixed = child;
+      } else if (Array.isArray(child)) {
+        for (const item of child) element.children.push([key, item]);
+      } else {
+        element.children.push([key, child]);
+      }
+    }
+    const hasText = Object.prototype.hasOwnProperty.call(value, '#text');
+    if (element.mixed && (hasText || element.children.length > 0)) {
+      failWrite('#mixed ne se combine ni avec #text ni avec des éléments hors du tableau.');
+    }
+    // Un tableau enfant vide compte aussi comme un élément enfant.
+    const hasElements = Object.keys(value).some((key) => !key.startsWith('@') && !key.startsWith('#'));
+    if (hasText && hasElements) failWrite('#text ne se combine pas avec des éléments enfants.');
+  } else if (value !== null) {
+    element.text = escapeText(value);
+  }
+  return element;
+}
+
 module.exports = {
+  failWrite, escapeSegment, mixedElement, describeElement,
   NAME, INVALID_CHAR, isObject, isXmlName, buildValue, modelDepth, chooseRoot,
 };
