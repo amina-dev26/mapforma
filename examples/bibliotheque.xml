@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bibliotheque ville="Fès">
+  <livre id="1">
+    <titre>XML &amp; JSON</titre>
+    <prix>25</prix>
+  </livre>
+  <livre id="2">
+    <titre>YAML</titre>
+    <prix>30</prix>
+  </livre>
+</bibliotheque>

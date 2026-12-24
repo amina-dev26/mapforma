@@ -1,0 +1,9 @@
+bibliotheque:
+  "@ville": Fès
+  livre:
+    - "@id": "1"
+      titre: "XML & JSON"
+      prix: "25"
+    - "@id": "2"
+      titre: YAML
+      prix: "30"
