@@ -2,7 +2,7 @@
 
 const { FormatError } = require('./formatError');
 const { ParsedDocument } = require('./parsedDocument');
-const { MAX_DEPTH } = require('./jsonAdapter');
+const { JsonAdapter, MAX_DEPTH } = require('./jsonAdapter');
 
 const NAME_START = ':A-Z_a-z\\u00C0-\\u00D6\\u00D8-\\u00F6\\u00F8-\\u02FF\\u0370-\\u037D' +
   '\\u037F-\\u1FFF\\u200C-\\u200D\\u2070-\\u218F\\u2C00-\\u2FEF\\u3001-\\uD7FF' +
@@ -245,7 +245,137 @@ function modelDepth(value) {
   return 1 + Object.values(value).reduce((max, item) => Math.max(max, modelDepth(item)), 0);
 }
 
+// --- Génération XML ---
+
+const jsonAdapter = new JsonAdapter();
+const isObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
+
+function failWrite(message) {
+  throw new FormatError('XML', 'serialize', message);
+}
+
+function isXmlName(name) {
+  NAME.lastIndex = 0;
+  return NAME.test(name) && NAME.lastIndex === name.length;
+}
+
+function checkName(name) {
+  if (!isXmlName(name)) failWrite(`Nom XML invalide : « ${name} »`);
+}
+
+function escapeXml(value, pattern) {
+  const text = String(value);
+  if (INVALID_CHAR.test(text)) failWrite('Caractère interdit en XML.');
+  const named = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' };
+  return text.replace(pattern, (char) => named[char] || `&#${char.charCodeAt(0)};`);
+}
+
+const escapeText = (value) => escapeXml(value, /[&<>\r]/g);
+const escapeAttribute = (value) => escapeXml(value, /[&<>"\t\n\r]/g);
+
+// Un texte composé de blancs est écrit avec une référence pour être relu comme du texte.
+function writeSegment(text) {
+  if (text === '') return '<![CDATA[]]>';
+  const escaped = escapeText(text);
+  if (!/^[ \t\n\r]*$/.test(text)) return escaped;
+  return `&#${text.charCodeAt(0)};${escapeText(text.slice(1))}`;
+}
+
+function writeMixedItem(item) {
+  if (typeof item === 'string') return writeSegment(item);
+  const keys = isObject(item) ? Object.keys(item) : [];
+  if (keys.length !== 1 || Array.isArray(item[keys[0]])) {
+    failWrite('#mixed accepte des chaînes ou des objets représentant un seul élément.');
+  }
+  return writeElement(keys[0], item[keys[0]], null);
+}
+
+// indent vaut null à l'intérieur d'un contenu mixte : aucun blanc n'est ajouté.
+function writeElement(name, value, indent) {
+  checkName(name);
+  const inner = indent === null ? null : `${indent}  `;
+  let attributes = '';
+  const children = [];
+  let text = '';
+  let mixed = null;
+
+  if (Array.isArray(value)) {
+    for (const item of value) children.push(['item', item]);
+  } else if (isObject(value)) {
+    for (const [key, child] of Object.entries(value)) {
+      if (key.startsWith('@')) {
+        checkName(key.slice(1));
+        if (child === null || typeof child === 'object') {
+          failWrite(`L’attribut ${key} n’accepte qu’une valeur simple, pas null.`);
+        }
+        attributes += ` ${key.slice(1)}="${escapeAttribute(child)}"`;
+      } else if (key === '#text') {
+        if (child === null || typeof child === 'object') failWrite('#text n’accepte qu’une valeur simple.');
+        text = escapeText(child);
+      } else if (key === '#mixed') {
+        if (!Array.isArray(child)) failWrite('#mixed doit être un tableau.');
+        mixed = child;
+      } else if (Array.isArray(child)) {
+        for (const item of child) children.push([key, item]);
+      } else {
+        children.push([key, child]);
+      }
+    }
+    const hasText = Object.prototype.hasOwnProperty.call(value, '#text');
+    if (mixed && (hasText || children.length > 0)) {
+      failWrite('#mixed ne se combine ni avec #text ni avec des éléments hors du tableau.');
+    }
+    // Un tableau enfant vide compte aussi comme un élément enfant.
+    const hasElements = Object.keys(value).some((key) => !key.startsWith('@') && !key.startsWith('#'));
+    if (hasText && hasElements) failWrite('#text ne se combine pas avec des éléments enfants.');
+  } else if (value !== null) {
+    text = escapeText(value);
+  }
+
+  const start = `<${name}${attributes}`;
+  let content = text;
+  if (mixed) {
+    content = mixed.map(writeMixedItem).join('');
+  } else if (children.length > 0) {
+    const lines = children.map(([childName, child]) => writeElement(childName, child, inner));
+    content = indent === null
+      ? lines.join('')
+      : `\n${lines.map((line) => inner + line).join('\n')}\n${indent}`;
+  }
+  return content === '' ? `${start}/>` : `${start}>${content}</${name}>`;
+}
+
+function chooseRoot(model) {
+  const keys = isObject(model) ? Object.keys(model) : [];
+  if (keys.length === 1 && isXmlName(keys[0]) && !Array.isArray(model[keys[0]])) {
+    return [keys[0], model[keys[0]]];
+  }
+  return ['root', model];
+}
+
 class ManualXmlAdapter {
+  serialize(model) {
+    // Mêmes contrôles de types, de nombres et de profondeur que JsonAdapter.
+    let clean;
+    try {
+      clean = jsonAdapter.parse(jsonAdapter.serialize(model)).model;
+    } catch (error) {
+      if (!(error instanceof FormatError)) throw error;
+      failWrite(error.message);
+    }
+    const [name, value] = chooseRoot(clean);
+    const output = `<?xml version="1.0" encoding="UTF-8"?>\n${writeElement(name, value, '')}\n`;
+    // Ne jamais produire un document que notre analyseur refuserait.
+    try {
+      this.parse(output);
+    } catch (error) {
+      if (!(error instanceof FormatError)) throw error;
+      failWrite(`Le XML généré serait illisible : ${error.message}`);
+    }
+    return output;
+  }
+
+
   parse(text) {
     if (typeof text !== 'string') {
       throw new FormatError('XML', 'parse', 'Le document doit être un texte.');

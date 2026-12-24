@@ -11,7 +11,7 @@ Toute conversion passe par ce modèle : objets, tableaux, chaînes, nombres, boo
 - `#mixed` : tableau ordonné de chaînes et d’objets représentant un seul élément.
 - Préfixes et déclarations `xmlns` conservés, URI non résolues.
 
-## Règles JSON vers XML (prévues, étapes 6.2 et 6.3)
+## Règles JSON vers XML 
 
 | Cas | JSON | XML |
 |---|---|---|
@@ -71,7 +71,7 @@ FormatAdapter ..> FormatError : lève
 
 ## Analyseur XML manuel
 
-`ManualXmlAdapter.parse()` renvoie `{ model, notices }`. Le générateur est prévu à l’étape 6.3.
+`ManualXmlAdapter.parse()` renvoie `{ model, notices }`. Le générateur est décrit ci-dessous.
 
 | Construction | Comportement |
 |---|---|
@@ -94,3 +94,30 @@ FormatAdapter ..> FormatError : lève
 - L’attribut `xml:space` n’est pas interprété.
 - Des éléments répétés non contigus sont regroupés : leur ordre est perdu, avec une notice.
 - Les préfixes d’espaces de noms non déclarés ne sont pas détectés.
+
+## Générateur XML manuel
+
+`ManualXmlAdapter.serialize(model)` renvoie un document XML ou lève une `FormatError`.
+
+- En-tête `<?xml version="1.0" encoding="UTF-8"?>`, indentation de 2 espaces.
+- Aucune indentation ajoutée dans le contenu mixte.
+- Caractères spéciaux échappés ; retours à la ligne et tabulations des attributs écrits en références.
+- Chaîne vide ou `null` : élément vide.
+- Dans `#mixed`, les blancs seuls sont écrits avec une référence, et la chaîne vide avec `<![CDATA[]]>`.
+- Noms, caractères et combinaisons interdits : refusés.
+- Types, nombres et profondeur : mêmes règles que `JsonAdapter`.
+- Le document généré est relu avant d’être renvoyé : un XML illisible par l’analyseur est refusé.
+
+### Aller-retour
+
+Un modèle issu de l’analyseur XML est retrouvé à l’identique (testé sur des exemples).
+Un modèle issu de JSON peut changer :
+
+- les nombres et les booléens reviennent en chaînes ;
+- `null` revient en `""` ;
+- un tableau d’un seul élément n’est plus un tableau ;
+- une propriété valant `[]` disparaît ;
+- `<root>` et `<item>` ajoutés restent dans le modèle ;
+- dans `#mixed`, les chaînes voisines sont fusionnées ;
+- un `#mixed` sans élément revient en texte, et un `#mixed` sans texte en éléments ordinaires ;
+- `#text` vide disparaît, et `#text` sans attribut revient en simple chaîne.
