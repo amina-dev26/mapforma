@@ -5,10 +5,9 @@ const { ParsedDocument } = require('./parsedDocument');
 const { JsonAdapter, MAX_DEPTH } = require('./jsonAdapter');
 
 const {
-  NAME, INVALID_CHAR, buildValue, modelDepth, chooseRoot,
+  NAME, INVALID_CHAR, DECLARATION ,buildValue, modelDepth, chooseRoot,
   failWrite, escapeSegment, mixedElement, describeElement,
 } = require('./xmlModel');
-const DECLARATION = /^<\?xml\s+version\s*=\s*("1\.\d+"|'1\.\d+')(\s+encoding\s*=\s*("[A-Za-z][\w.-]*"|'[A-Za-z][\w.-]*'))?(\s+standalone\s*=\s*("(yes|no)"|'(yes|no)'))?\s*\?>/;
 const ENTITIES = new Map([['lt', '<'], ['gt', '>'], ['amp', '&'], ['apos', "'"], ['quot', '"']]);
 const isBlank = (text) => /^[ \t\n]*$/.test(text);
 

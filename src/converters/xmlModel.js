@@ -9,7 +9,7 @@ const NAME_START = ':A-Z_a-z\\u00C0-\\u00D6\\u00D8-\\u00F6\\u00F8-\\u02FF\\u0370
   '\\uF900-\\uFDCF\\uFDF0-\\uFFFD\\u{10000}-\\u{EFFFF}';
 const NAME = new RegExp(`[${NAME_START}][${NAME_START}\\-.0-9\\u00B7\\u0300-\\u036F\\u203F-\\u2040]*`, 'uy');
 const INVALID_CHAR = /[^\t\n\r\u0020-\uD7FF\uE000-\uFFFD\u{10000}-\u{10FFFF}]/u;
-
+const DECLARATION = /^<\?xml\s+version\s*=\s*("1\.\d+"|'1\.\d+')(\s+encoding\s*=\s*("[A-Za-z][\w.-]*"|'[A-Za-z][\w.-]*'))?(\s+standalone\s*=\s*("(yes|no)"|'(yes|no)'))?\s*\?>/;
 const isObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
 
 function isXmlName(name) {
@@ -147,5 +147,5 @@ function describeElement(name, value) {
 
 module.exports = {
   failWrite, escapeSegment, mixedElement, describeElement,
-  NAME, INVALID_CHAR, isObject, isXmlName, buildValue, modelDepth, chooseRoot,
+  NAME, INVALID_CHAR,DECLARATION, isObject, isXmlName, buildValue, modelDepth, chooseRoot,
 };
