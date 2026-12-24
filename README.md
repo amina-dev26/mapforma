@@ -25,3 +25,33 @@ Projet de Master Informatique — en cours de développement.
 - XML et YAML ne sont pris en charge que dans les limites décrites dans la documentation.
 
 Le détail figure dans `docs/modele-intermediaire.md`. Des exemples sont dans `examples/`.
+## Méthodes de conversion : manual et library
+
+Le format JSON utilise le même adaptateur pour les deux méthodes.
+
+### XML : différences de lecture
+
+| Entrée | manual | library |
+|---|---|---|
+| `<constructor/>` | accepté | refusé |
+| `<a constructor="1"/>` | accepté | refusé |
+| `<__proto__/>` | accepté | refusé |
+
+La méthode library n'accepte donc pas certains noms réservés en JavaScript. Pour un document qui les utilise, choisir la méthode manual.
+
+Les deux méthodes refusent les DTD, les entités non définies, les balises mal fermées, les racines multiples, les attributs en double et les déclarations XML invalides testées.
+
+### YAML : différences de lecture
+
+| Entrée | manual | library |
+|---|---|---|
+| `a: True` | refusé | booléen `true` |
+| `a: NULL` | refusé | `null` |
+| `a: +5`, `a: .5` | refusé | nombres `5` et `0.5` |
+| `a: 0x1F`, `a: 0o17` | refusé | nombres `31` et `15` |
+| `<<: x` | refusé | clé ordinaire `"<<"` |
+| `a: 007` | chaîne `"007"` | nombre `7` |
+
+Avec `007`, aucune erreur n'est signalée, mais les données diffèrent. Mettre la valeur entre guillemets (`"007"`) pour la conserver comme texte.
+
+Sur les valeurs YAML testées, chaque méthode relit correctement le YAML généré par l'autre.

@@ -219,6 +219,3 @@ class LibraryXmlAdapter {
 }
 
 module.exports = { LibraryXmlAdapter };
-
-
-
