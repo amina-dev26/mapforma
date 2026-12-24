@@ -121,3 +121,35 @@ Un modèle issu de JSON peut changer :
 - dans `#mixed`, les chaînes voisines sont fusionnées ;
 - un `#mixed` sans élément revient en texte, et un `#mixed` sans texte en éléments ordinaires ;
 - `#text` vide disparaît, et `#text` sans attribut revient en simple chaîne.
+
+
+## Analyseur YAML manuel
+
+`ManualYamlAdapter.parse()` renvoie `{ model, notices }` pour un sous-ensemble de YAML. Le générateur est prévu à l’étape 6.5.
+
+### Accepté
+
+- Objets et listes en blocs, indentés avec des espaces, y compris les listes d’objets.
+- `[]` et `{}` vides.
+- Chaînes simples, `'...'` et `"..."`, sur une seule ligne.
+- `true`, `false`, `null`, `~` et valeur absente.
+- Nombres décimaux (`25`, `-3.5`, `1e3`).
+- `001`, `yes`, `on` et les dates restent des chaînes.
+- Un seul document, avec `---` facultatif au début.
+- Commentaires ignorés, avec une notice.
+
+### Refusé (`FormatError`)
+
+- Autres collections en ligne, ancres, alias, étiquettes, directives.
+- Blocs littéraux et repliés, clé de fusion `<<`.
+- Tabulations en indentation, clés en double, document vide.
+- `.inf`, `.nan` et les nombres non finis.
+- Valeurs ambiguës comme `True`, `NULL`, `0x1A`, `+5` ou `.5` : les mettre entre guillemets.
+- Plus de 100 niveaux d’objets et de listes.
+
+### Limites
+
+- Les clés sont toujours des chaînes.
+- La précision des grands nombres peut être perdue.
+- Les clés numériques sont réordonnées par JavaScript.
+- Certaines valeurs diffèrent d’autres lecteurs : `001` reste une chaîne ici, alors que `js-yaml` le lit comme un nombre.
