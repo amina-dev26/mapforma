@@ -3,10 +3,16 @@
 const { JsonAdapter } = require('./jsonAdapter');
 const { ManualXmlAdapter } = require('./manualXmlAdapter');
 const { ManualYamlAdapter } = require('./manualYamlAdapter');
+const { LibraryXmlAdapter } = require('./libraryXmlAdapter');
+const { LibraryYamlAdapter } = require('./libraryYamlAdapter');
 
 const FORMATS = ['json', 'xml', 'yaml'];
 const METHODS = ['manual', 'library'];
-const MANUAL = { json: JsonAdapter, xml: ManualXmlAdapter, yaml: ManualYamlAdapter };
+// JSON utilise le même adaptateur pour les deux méthodes.
+const ADAPTERS = {
+  manual: { json: JsonAdapter, xml: ManualXmlAdapter, yaml: ManualYamlAdapter },
+  library: { json: JsonAdapter, xml: LibraryXmlAdapter, yaml: LibraryYamlAdapter },
+};
 
 class AdapterFactory {
   get(format, method) {
@@ -16,11 +22,7 @@ class AdapterFactory {
     if (!METHODS.includes(method)) {
       throw new RangeError(`Méthode inconnue : « ${method} » (méthodes : ${METHODS.join(', ')}).`);
     }
-    // JSON utilise le même adaptateur pour les deux méthodes.
-    if (method === 'library' && format !== 'json') {
-      throw new RangeError(`La méthode « library » n’est pas encore disponible pour ${format}.`);
-    }
-    return new MANUAL[format]();
+    return new ADAPTERS[method][format]();
   }
 }
 
