@@ -225,6 +225,11 @@
     <ul id="xsdReport" aria-live="polite"></ul>
   </section>
 </main>
+<details>
+  <summary>Historique (50 maximum)</summary>
+  <ul id="history"></ul>
+  <button id="clearHistory">Effacer l'historique</button>
+</details>
 
 <script>
   const $ = (id) => document.getElementById(id);
@@ -419,6 +424,11 @@
       }
 
       showReport(data);
+      const text = $('text').value;
+      addHistory({
+        date: new Date().toISOString(), source: data.source, target: result.format,
+        method: $('method').value, text: text.length <= 50000 ? text : null,
+      });
     } catch (error) {
       $('error').textContent = error.message;
     } finally {
@@ -519,6 +529,41 @@
       make('li', error.message, report);
     }
   };
+  const KEY = 'formatrix-history';
+
+  function loadHistory() {
+    try {
+      const items = JSON.parse(localStorage.getItem(KEY));
+      return Array.isArray(items) ? items : [];
+    } catch { return []; }
+  }
+
+  function saveHistory(items) {
+    try { localStorage.setItem(KEY, JSON.stringify(items)); }
+    catch { $('error').textContent = 'Historique non enregistré : stockage plein ou indisponible.'; }
+  }
+
+  function drawHistory() {
+    $('history').replaceChildren();
+    for (const item of loadHistory()) {
+      const line = make('li', undefined, $('history'));
+      const button = make('button', `${new Date(item.date).toLocaleString('fr-FR')} : ${item.source} vers ${item.target} (${item.method})`, line);
+      button.disabled = item.text === null;
+      button.onclick = () => {
+        $('text').value = item.text;
+        for (const id of ['source', 'target', 'method']) $(id).value = item[id];
+        reset();
+      };
+    }
+  }
+
+  function addHistory(entry) {
+    saveHistory([entry, ...loadHistory()].slice(0, 50));
+    drawHistory();
+  }
+
+  $('clearHistory').onclick = () => { saveHistory([]); drawHistory(); };
+  drawHistory();
 </script>
 </body>
 </html>
