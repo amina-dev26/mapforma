@@ -1,195 +1,524 @@
+
 <!doctype html>
 <html lang="fr">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Formatrix, conversion et mapping</title>
-<style>
-  :root { color-scheme: light dark; --bg: #eef2f5; --panel: #fff; --ink: #17242f; --line: #c5d0d9; --accent: #0b6b78; --bad: #a3263a; }
-  @media (prefers-color-scheme: dark) { :root { --bg: #101a22; --panel: #17242f; --ink: #e6edf2; --line: #344a5a; --accent: #5cc3cf; --bad: #ff8a9b; } }
-  * { box-sizing: border-box; }
-  body { margin: 0; padding: 1rem; font: 15px/1.45 "Segoe UI", sans-serif; background: var(--bg); color: var(--ink); }
-  h1 { margin: 0 0 .75rem; font-size: 1.4rem; }
-  h2 { margin: 0; font-size: 1rem; }
-  main { display: grid; grid-template-columns: 1fr 1.3fr 1fr; gap: .75rem; }
-  @media (max-width: 1000px) { main { grid-template-columns: 1fr; } }
-  section { background: var(--panel); border: 1px solid var(--line); border-top: 3px solid var(--accent); padding: .75rem; min-width: 0; display: flex; flex-direction: column; gap: .6rem; }
-  textarea, pre { width: 100%; height: 24rem; margin: 0; padding: .5rem; overflow: auto; font: 13px/1.5 Consolas, monospace; background: var(--bg); color: var(--ink); border: 1px solid var(--line); }
-  select, input, button { font: inherit; color: var(--ink); background: var(--panel); border: 1px solid var(--line); padding: .3rem .5rem; }
-  button { border-color: var(--accent); cursor: pointer; }
-  button.main { background: var(--accent); color: var(--panel); }
-  button:disabled { opacity: .5; cursor: default; }
-  .bar { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
-  .scroll { overflow: auto; max-height: 28rem; }
-  table { width: 100%; border-collapse: collapse; }
-  th, td { text-align: left; vertical-align: top; padding: .35rem; border-bottom: 1px solid var(--line); }
-  td input { width: 9rem; }
-  small { display: block; opacity: .8; }
-  #error { color: var(--bad); margin: 0 0 .5rem; }
-  ul { margin: 0; padding-left: 1.1rem; }
-</style>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Formatrix, conversion et mapping</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #eef2f5;
+      --panel: #fff;
+      --ink: #17242f;
+      --line: #c5d0d9;
+      --accent: #0b6b78;
+      --bad: #a3263a;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #101a22;
+        --panel: #17242f;
+        --ink: #e6edf2;
+        --line: #344a5a;
+        --accent: #5cc3cf;
+        --bad: #ff8a9b;
+      }
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      padding: 1rem;
+      font: 15px/1.45 "Segoe UI", sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+    }
+
+    h1 { margin: 0 0 .75rem; font-size: 1.4rem; }
+    h2 { margin: 0; font-size: 1rem; }
+
+    main {
+      display: grid;
+      grid-template-columns: 1fr 1.3fr 1fr;
+      gap: .75rem;
+    }
+
+    @media (max-width: 1000px) {
+      main { grid-template-columns: 1fr; }
+    }
+
+    section {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-top: 3px solid var(--accent);
+      padding: .75rem;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: .6rem;
+    }
+
+    textarea, pre {
+      width: 100%;
+      height: 24rem;
+      margin: 0;
+      padding: .5rem;
+      overflow: auto;
+      font: 13px/1.5 Consolas, monospace;
+      background: var(--bg);
+      color: var(--ink);
+      border: 1px solid var(--line);
+    }
+
+    select, input, button {
+      font: inherit;
+      color: var(--ink);
+      background: var(--panel);
+      border: 1px solid var(--line);
+      padding: .3rem .5rem;
+    }
+
+    button {
+      border-color: var(--accent);
+      cursor: pointer;
+    }
+
+    button.main {
+      background: var(--accent);
+      color: var(--panel);
+    }
+
+    button:disabled {
+      opacity: .5;
+      cursor: default;
+    }
+
+    .bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: .5rem;
+      align-items: center;
+    }
+
+    .scroll {
+      overflow: auto;
+      max-height: 28rem;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+
+    th, td {
+      text-align: left;
+      vertical-align: top;
+      padding: .35rem;
+      border-bottom: 1px solid var(--line);
+    }
+
+    td input { width: 9rem; }
+    small { display: block; opacity: .8; }
+    #error { color: var(--bad); margin: 0 0 .5rem; }
+    ul { margin: 0; padding-left: 1.1rem; }
+  </style>
 </head>
+
 <body>
 <h1>Formatrix</h1>
 <p id="error" role="alert"></p>
+
 <main>
   <section>
     <h2>Source</h2>
+
     <div class="bar">
       <select id="source" aria-label="Format source">
-        <option value="">Détection automatique</option><option>json</option><option>xml</option><option>yaml</option>
+        <option value="">Détection automatique</option>
+        <option>json</option>
+        <option>xml</option>
+        <option>yaml</option>
       </select>
-      <input id="file" type="file" accept=".json,.xml,.yaml,.yml" aria-label="Importer un fichier">
+
+      <input
+              id="file"
+              type="file"
+              accept=".json,.xml,.yaml,.yml"
+              aria-label="Importer un fichier"
+      >
     </div>
-    <textarea id="text" spellcheck="false" aria-label="Document source" placeholder="Collez un document ou importez un fichier"></textarea>
+
+    <textarea
+            id="text"
+            spellcheck="false"
+            aria-label="Document source"
+            placeholder="Collez un document ou importez un fichier"
+    ></textarea>
+
     <div class="bar">
-      <label>Vers <select id="target"><option>xml</option><option>json</option><option>yaml</option></select></label>
-      <label>Méthode <select id="method"><option value="manual">Manual</option><option value="library">Library</option></select></label>
+      <label>
+        Vers
+        <select id="target">
+          <option>xml</option>
+          <option>json</option>
+          <option>yaml</option>
+        </select>
+      </label>
+
+      <label>
+        Méthode
+        <select id="method">
+          <option value="manual">Manual</option>
+          <option value="library">Library</option>
+        </select>
+      </label>
+
       <button id="convert" class="main">Convertir</button>
     </div>
   </section>
 
   <section>
     <h2>Correspondances</h2>
-    <div class="scroll"><table>
-      <thead><tr><th>Champ</th><th>Nouveau nom</th><th>Action</th></tr></thead>
-      <tbody id="rules"></tbody>
-    </table></div>
-    <div class="bar"><button id="apply" disabled>Appliquer les correspondances</button></div>
+
+    <div class="scroll">
+      <table>
+        <thead>
+        <tr>
+          <th>Champ</th>
+          <th>Nouveau nom</th>
+          <th>Action</th>
+        </tr>
+        </thead>
+        <tbody id="rules"></tbody>
+      </table>
+    </div>
+
+    <div class="bar">
+      <button id="apply" disabled>
+        Appliquer les correspondances
+      </button>
+    </div>
   </section>
 
   <section>
     <h2>Résultat</h2>
     <pre id="output"></pre>
-    <div class="bar"><button id="download" disabled>Exporter</button></div>
+
+    <div class="bar">
+      <button id="download" disabled>Exporter</button>
+    </div>
+
     <ul id="report"></ul>
+
+    <div class="bar">
+      <label>
+        Schéma XSD
+        <input id="xsd" type="file" accept=".xsd">
+      </label>
+
+      <button id="validate">Valider le XML</button>
+    </div>
+
+    <ul id="xsdReport" aria-live="polite"></ul>
   </section>
 </main>
+
 <script>
-const $ = (id) => document.getElementById(id);
-const MAX = 20 * 1024 * 1024;
-let rules = null;
-let result = null;
+  const $ = (id) => document.getElementById(id);
+  const MAX = 20 * 1024 * 1024;
 
-function make(tag, text, parent) {
-  const element = document.createElement(tag);
-  if (text !== undefined) element.textContent = text;
-  if (parent) parent.append(element);
-  return element;
-}
+  let rules = null;
+  let result = null;
 
-function select(options, value, parent, label) {
-  const element = make('select', undefined, parent);
-  element.setAttribute('aria-label', label);
-  for (const [id, name] of options) element.add(new Option(name, id));
-  element.value = value;
-  return element;
-}
+  function make(tag, text, parent) {
+    const element = document.createElement(tag);
 
-function clearResult() {
-  result = null;
-  $('output').textContent = '';
-  $('report').replaceChildren();
-  $('download').disabled = true;
-}
+    if (text !== undefined) {
+      element.textContent = text;
+    }
 
-function reset() {
-  rules = null;
-  $('rules').replaceChildren();
-  $('apply').disabled = true;
-  $('error').textContent = '';
-  clearResult();
-}
+    if (parent) parent.append(element);
 
-function drawRules() {
-  $('rules').replaceChildren();
-  for (const rule of rules) {
-    const row = make('tr', undefined, $('rules'));
-    const field = make('td', rule.sourcePath.join(' > '), row);
-    make('small', `${rule.valueTypes.join(', ')}. ${rule.explanation}`, field);
-
-    const name = make('input', undefined, make('td', undefined, row));
-    name.value = rule.targetPath.at(-1);
-    name.disabled = rule.sourcePath.at(-1).startsWith('#');
-    name.setAttribute('aria-label', 'Nouveau nom');
-    name.oninput = () => { rule.targetPath = [...rule.sourcePath.slice(0, -1), name.value]; };
-
-    const cell = make('td', undefined, row);
-    const action = select([['keep', 'Conserver'], ['convert', 'Convertir'], ['toArray', 'Mettre en liste'], ['exclude', 'Exclure']], rule.action, cell, 'Action');
-    const type = select([['nombre', 'en nombre'], ['booléen', 'en booléen'], ['chaîne', 'en chaîne']], rule.targetType ?? 'nombre', cell, 'Type cible');
-    type.hidden = rule.action !== 'convert';
-    action.onchange = () => {
-      rule.action = action.value;
-      rule.targetType = type.value;
-      type.hidden = action.value !== 'convert';
-    };
-    type.onchange = () => { rule.targetType = type.value; };
+    return element;
   }
-}
 
-function showReport(data) {
-  const lines = [
-    ...data.notices,
-    ...data.differences.map((d) => `Écart (${d.kind}) : ${d.path}`),
-    ...data.losses.map((l) => `Irréversible : ${l.sourcePath.join(' > ')}. ${l.reason}`),
-  ];
-  if (!data.differences.length) lines.push('Aucun écart à la relecture du résultat.');
-  if (data.roundTrip) lines.push(data.roundTrip.equal ? 'Aller-retour identique.' : `Aller-retour : ${data.roundTrip.differences.length} écart(s).`);
-  $('report').replaceChildren();
-  for (const line of lines) make('li', line, $('report'));
-}
+  function select(options, value, parent, label) {
+    const element = make('select', undefined, parent);
 
-async function run(useRules) {
-  $('error').textContent = '';
-  clearResult();
-  const sent = useRules
-    ? rules.map((r) => (r.action === 'exclude' ? { ...r, targetPath: r.sourcePath } : r))
-    : undefined;
-  $('convert').disabled = $('apply').disabled = true;
-  try {
-    const response = await fetch('/api/convert', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ text: $('text').value, source: $('source').value, target: $('target').value, method: $('method').value, rules: sent }),
-    });
-    const data = await response.json();
-    if (!response.ok) throw new Error(data.error);
-    result = { text: data.output, format: $('target').value };
-    $('output').textContent = data.output;
-    $('download').disabled = false;
-    if (!useRules) { rules = data.rules; drawRules(); }
-    showReport(data);
-  } catch (error) {
-    $('error').textContent = error.message;
-  } finally {
-    $('convert').disabled = false;
-    $('apply').disabled = !rules;
+    element.setAttribute('aria-label', label);
+
+    for (const [id, name] of options) {
+      element.add(new Option(name, id));
+    }
+
+    element.value = value;
+
+    return element;
   }
-}
 
-$('convert').onclick = () => run(false);
-$('apply').onclick = () => run(true);
-$('text').oninput = reset;
-$('source').onchange = reset;
-$('target').onchange = reset;
-$('method').onchange = clearResult;
+  function clearResult() {
+    result = null;
+    $('output').textContent = '';
+    $('report').replaceChildren();
+    $('xsdReport').replaceChildren();
+    $('download').disabled = true;
+  }
 
-$('file').onchange = async () => {
-  const file = $('file').files[0];
-  if (!file) return;
-  reset();
-  if (file.size > MAX) { $('error').textContent = 'Fichier supérieur à 20 Mo.'; return; }
-  $('text').value = await file.text();
-  $('source').value = '';
-};
+  function reset() {
+    rules = null;
+    $('rules').replaceChildren();
+    $('apply').disabled = true;
+    $('error').textContent = '';
+    clearResult();
+  }
 
-$('download').onclick = () => {
-  const link = make('a');
-  link.href = URL.createObjectURL(new Blob([result.text]));
-  link.download = `resultat.${result.format}`;
-  link.click();
-  URL.revokeObjectURL(link.href);
-};
+  function drawRules() {
+    $('rules').replaceChildren();
+
+    for (const rule of rules) {
+      const row = make('tr', undefined, $('rules'));
+
+      const field = make('td', rule.sourcePath.join(' > '), row);
+
+      make(
+              'small',
+              `${rule.valueTypes.join(', ')}. ${rule.explanation}`,
+              field
+      );
+
+      const name = make('input', undefined, make('td', undefined, row));
+
+      name.value = rule.targetPath.at(-1);
+      name.disabled = rule.sourcePath.at(-1).startsWith('#');
+      name.setAttribute('aria-label', 'Nouveau nom');
+
+      name.oninput = () => {
+        rule.targetPath = [
+          ...rule.sourcePath.slice(0, -1),
+          name.value
+        ];
+      };
+
+      const cell = make('td', undefined, row);
+
+      const action = select(
+              [
+                ['keep', 'Conserver'],
+                ['convert', 'Convertir'],
+                ['toArray', 'Mettre en liste'],
+                ['exclude', 'Exclure']
+              ],
+              rule.action,
+              cell,
+              'Action'
+      );
+
+      const type = select(
+              [
+                ['nombre', 'en nombre'],
+                ['booléen', 'en booléen'],
+                ['chaîne', 'en chaîne']
+              ],
+              rule.targetType ?? 'nombre',
+              cell,
+              'Type cible'
+      );
+
+      type.hidden = rule.action !== 'convert';
+
+      action.onchange = () => {
+        rule.action = action.value;
+        rule.targetType = type.value;
+        type.hidden = action.value !== 'convert';
+      };
+
+      type.onchange = () => {
+        rule.targetType = type.value;
+      };
+    }
+  }
+
+  function showReport(data) {
+    const lines = [
+      ...data.notices,
+      ...data.differences.map(
+              (d) => `Écart (${d.kind}) : ${d.path}`
+      ),
+      ...data.losses.map(
+              (l) =>
+                      `Irréversible : ${l.sourcePath.join(' > ')}. ${l.reason}`
+      )
+    ];
+
+    if (!data.differences.length) {
+      lines.push('Aucun écart à la relecture du résultat.');
+    }
+
+    if (data.roundTrip) {
+      lines.push(
+              data.roundTrip.equal
+                      ? 'Aller-retour identique.'
+                      : `Aller-retour : ${data.roundTrip.differences.length} écart(s).`
+      );
+    }
+
+    $('report').replaceChildren();
+
+    for (const line of lines) {
+      make('li', line, $('report'));
+    }
+  }
+
+  async function run(useRules) {
+    $('error').textContent = '';
+    clearResult();
+
+    const sent = useRules
+            ? rules.map((r) =>
+                    r.action === 'exclude'
+                            ? { ...r, targetPath: r.sourcePath }
+                            : r
+            )
+            : undefined;
+
+    $('convert').disabled = $('apply').disabled = true;
+
+    try {
+      const response = await fetch('/api/convert', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          text: $('text').value,
+          source: $('source').value,
+          target: $('target').value,
+          method: $('method').value,
+          rules: sent
+        })
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.error);
+      }
+
+      result = {
+        text: data.output,
+        format: $('target').value
+      };
+
+      $('output').textContent = data.output;
+      $('download').disabled = false;
+
+      if (!useRules) {
+        rules = data.rules;
+        drawRules();
+      }
+
+      showReport(data);
+    } catch (error) {
+      $('error').textContent = error.message;
+    } finally {
+      $('convert').disabled = false;
+      $('apply').disabled = !rules;
+    }
+  }
+
+  $('convert').onclick = () => run(false);
+  $('apply').onclick = () => run(true);
+
+  $('text').oninput = reset;
+  $('source').onchange = reset;
+  $('target').onchange = reset;
+  $('method').onchange = clearResult;
+
+  $('file').onchange = async () => {
+    const file = $('file').files[0];
+
+    if (!file) return;
+
+    reset();
+
+    if (file.size > MAX) {
+      $('error').textContent = 'Fichier supérieur à 20 Mo.';
+      return;
+    }
+
+    $('text').value = await file.text();
+    $('source').value = '';
+  };
+
+  $('download').onclick = () => {
+    const link = make('a');
+
+    link.href = URL.createObjectURL(new Blob([result.text]));
+    link.download = `resultat.${result.format}`;
+    link.click();
+
+    URL.revokeObjectURL(link.href);
+  };
+
+  $('xsd').onchange = () => {
+    $('xsdReport').replaceChildren();
+  };
+
+  $('validate').onclick = async () => {
+    const report = $('xsdReport');
+
+    report.replaceChildren();
+
+    const xml =
+            result?.format === 'xml'
+                    ? result.text
+                    : $('text').value;
+
+    const file = $('xsd').files[0];
+
+    if (!file || !xml.trim().startsWith('<')) {
+      make(
+              'li',
+              'Choisissez un fichier XSD et fournissez un XML (source ou résultat).',
+              report
+      );
+      return;
+    }
+
+    try {
+      const response = await fetch('/api/validate-xsd', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          xml,
+          xsd: await file.text()
+        })
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.error);
+      }
+
+      if (data.valid) {
+        make('li', 'XML conforme au schéma.', report);
+      }
+
+      for (const error of data.errors ?? []) {
+        make(
+                'li',
+                `${error.source.toUpperCase()}${error.line ? `, ligne ${error.line}` : ''} : ${error.message}`,
+                report
+        );
+      }
+    } catch (error) {
+      make('li', error.message, report);
+    }
+  };
 </script>
 </body>
 </html>
