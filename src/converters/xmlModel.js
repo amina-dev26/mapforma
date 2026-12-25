@@ -69,6 +69,48 @@ function chooseRoot(model) {
   }
   return ['root', model];
 }
+// Refuse un préfixe d'espace de noms non déclaré. Les URI ne sont pas résolues.
+function checkNamespaces(model) {
+  const fail = (message) => {
+    throw new FormatError('XML', 'parse', message);
+  };
+  const prefixOf = (name) => {
+    const parts = name.split(':');
+    if (parts.length === 1) return null;
+    if (parts.length !== 2 || parts[0] === '' || !isXmlName(parts[1])) fail(`Nom qualifié invalide : « ${name} ».`);
+    return parts[0];
+  };
+  const visit = (name, value, inherited) => {
+    const entries = isObject(value) ? Object.entries(value) : [];
+    const attributes = entries.filter(([key]) => key.startsWith('@'));
+    const declared = new Set(inherited);
+    for (const [key, uri] of attributes) {
+      if (!key.startsWith('@xmlns:')) continue;
+      const prefix = key.slice('@xmlns:'.length);
+      prefixOf(key.slice(1));
+      if (prefix === 'xmlns' || uri === '') fail(`Déclaration d’espace de noms invalide : « ${key.slice(1)} ».`);
+      declared.add(prefix);
+    }
+    const check = (qualified) => {
+      const prefix = prefixOf(qualified);
+      if (prefix !== null && !declared.has(prefix)) fail(`Préfixe non déclaré : « ${qualified} ».`);
+    };
+    check(name);
+    for (const [key] of attributes) {
+      if (!key.startsWith('@xmlns:')) check(key.slice(1));
+    }
+    for (const [key, child] of entries) {
+      if (key === '#mixed') {
+        for (const item of child) {
+          if (typeof item !== 'string') visit(...Object.entries(item)[0], declared);
+        }
+      } else if (!key.startsWith('@') && !key.startsWith('#')) {
+        for (const item of Array.isArray(child) ? child : [child]) visit(key, item, declared);
+      }
+    }
+  };
+  for (const [name, value] of Object.entries(model)) visit(name, value, ['xml']);
+}
 
 // --- Règles communes de génération ---
 
@@ -147,5 +189,5 @@ function describeElement(name, value) {
 
 module.exports = {
   failWrite, escapeSegment, mixedElement, describeElement,
-  NAME, INVALID_CHAR,DECLARATION, isObject, isXmlName, buildValue, modelDepth, chooseRoot,
+  NAME, INVALID_CHAR,DECLARATION,checkNamespaces, isObject, isXmlName, buildValue, modelDepth, chooseRoot,
 };

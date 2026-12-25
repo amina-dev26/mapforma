@@ -6,8 +6,9 @@ const { JsonAdapter, MAX_DEPTH } = require('./jsonAdapter');
 
 const {
   NAME, INVALID_CHAR, DECLARATION ,buildValue, modelDepth, chooseRoot,
-  failWrite, escapeSegment, mixedElement, describeElement,
+  failWrite, escapeSegment, mixedElement, describeElement,checkNamespaces,
 } = require('./xmlModel');
+
 const ENTITIES = new Map([['lt', '<'], ['gt', '>'], ['amp', '&'], ['apos', "'"], ['quot', '"']]);
 const isBlank = (text) => /^[ \t\n]*$/.test(text);
 
@@ -259,6 +260,7 @@ class ManualXmlAdapter {
     if (modelDepth(model) > MAX_DEPTH) {
       throw new FormatError('XML', 'parse', `Profondeur maximale de ${MAX_DEPTH} niveaux dépassée.`);
     }
+    checkNamespaces(model);
     return new ParsedDocument(model, [...reader.notices]);
   }
 }

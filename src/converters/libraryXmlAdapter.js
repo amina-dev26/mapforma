@@ -6,7 +6,7 @@ const { ParsedDocument } = require('./parsedDocument');
 const { JsonAdapter, MAX_DEPTH } = require('./jsonAdapter');
 const {
   INVALID_CHAR, DECLARATION , isXmlName, buildValue, modelDepth, chooseRoot,
-  failWrite, escapeSegment, mixedElement, describeElement,
+  failWrite, escapeSegment, mixedElement, describeElement, checkNamespaces,
 } = require('./xmlModel');
 
 // Noms que la bibliothèque refuse ou renomme en silence (toString → __toString).
@@ -214,6 +214,7 @@ class LibraryXmlAdapter {
     const model = Object.create(null);
     model[name] = value;
     if (modelDepth(model) > MAX_DEPTH) fail(`Profondeur maximale de ${MAX_DEPTH} niveaux dépassée.`);
+    checkNamespaces(model);
     return new ParsedDocument(model, [...notices]);
   }
 }

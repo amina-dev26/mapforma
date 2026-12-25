@@ -37,7 +37,7 @@ Ces pertes surviennent à la lecture ou à l'écriture, sans notice.
 - Une clé qui n'est pas un nom XML valide (ex. `a b`) fait échouer la conversion.
 - Les commentaires et instructions de traitement sont ignorés, les sections CDATA lues comme du texte.
 - L'ordre entre éléments répétés et autres éléments peut être perdu (hors contenu mixte).
-- Les préfixes et déclarations `xmlns` sont conservés, sans résolution des URI. Un préfixe non déclaré n'est pas détecté actuellement.
+- Les préfixes et déclarations `xmlns` sont conservés, sans résolution des URI. Un préfixe non Un préfixe non déclaré est refusé.
 - Les DTD et les entités personnalisées sont refusées.
 
 ### YAML
