@@ -1,3 +1,4 @@
+
 'use strict';
 
 const { isObject, isXmlName } = require('../converters/xmlModel');
@@ -7,15 +8,20 @@ const FORMATS = ['json', 'xml', 'yaml'];
 function valueType(value) {
     if (value === null) return 'null';
     if (isObject(value)) return 'objet';
-    return { string: 'chaîne', number: 'nombre', boolean: 'booléen' }[typeof value];
+    return {
+        string: 'chaîne',
+        number: 'nombre',
+        boolean: 'booléen',
+    }[typeof value];
 }
 
-// Regroupe les champs par chemin. Les listes sont transparentes : une règle vaut pour chaque élément.
+// Regroupe les champs par chemin. Les listes sont transparentes.
 function collect(value, path, fields) {
     if (Array.isArray(value)) {
         for (const item of value) collect(item, path, fields);
         return;
     }
+
     if (!isObject(value)) return;
 
     for (const [key, child] of Object.entries(value)) {
@@ -28,7 +34,7 @@ function collect(value, path, fields) {
                 key,
                 isList: false,
                 shortList: false,
-                types: new Set()
+                types: new Set(),
             });
         }
 
@@ -43,7 +49,7 @@ function collect(value, path, fields) {
             field.types.add(valueType(item));
         }
 
-        // Le contenu mixte forme un seul bloc : pas de règle à l'intérieur.
+        // Le contenu mixte forme un seul bloc.
         if (key !== '#mixed') collect(child, childPath, fields);
     }
 }
@@ -78,7 +84,7 @@ function explain(field, type, target) {
 
         element: toXml
             ? 'Écrit comme élément XML.'
-            : 'Champ conservé.'
+            : 'Champ conservé.',
     }[type]];
 
     if (toXml) {
@@ -98,7 +104,7 @@ function explain(field, type, target) {
     return sentences.join(' ');
 }
 
-// Propose une règle « conserver » par chemin, sans modifier le modèle.
+// Propose une règle « conserver » par chemin.
 function detect(model, sourceFormat, targetFormat) {
     for (const format of [sourceFormat, targetFormat]) {
         if (!FORMATS.includes(format)) {
@@ -118,7 +124,13 @@ function detect(model, sourceFormat, targetFormat) {
             type,
             valueTypes: [...field.types],
             action: 'keep',
-            explanation: explain(field, type, targetFormat)
+            explanation: explain(field, type, targetFormat) +
+                (targetFormat === 'xml' &&
+                field.path.length === 1 &&
+                isObject(model) &&
+                Object.keys(model).length > 1
+                    ? ' XML n’accepte qu’une seule racine : ce document en a plusieurs.'
+                    : ''),
         };
     });
 }
@@ -139,10 +151,17 @@ function indexRules(rules) {
 
     for (const rule of rules) {
         const isPath = (path) =>
-            Array.isArray(path) && path.length > 0 && path.every((part) => typeof part === 'string');
+            Array.isArray(path) &&
+            path.length > 0 &&
+            path.every((part) => typeof part === 'string');
+
         if (!isPath(rule?.sourcePath) || !isPath(rule.targetPath)) {
-            throw new MappingError(isPath(rule?.sourcePath) ? rule.sourcePath : ['?'], 'Règle mal formée');
+            throw new MappingError(
+                isPath(rule?.sourcePath) ? rule.sourcePath : ['?'],
+                'Règle mal formée'
+            );
         }
+
         const { sourcePath, targetPath, action } = rule;
 
         const fail = (message) => {
@@ -152,7 +171,11 @@ function indexRules(rules) {
         if (!ACTIONS.includes(action)) {
             fail(`Action inconnue : ${action}`);
         }
-        if (action === 'convert' && !['nombre', 'booléen', 'chaîne'].includes(rule.targetType)) {
+
+        if (
+            action === 'convert' &&
+            !['nombre', 'booléen', 'chaîne'].includes(rule.targetType)
+        ) {
             fail(`Type cible invalide : ${rule.targetType}`);
         }
 
@@ -244,10 +267,7 @@ function transform(value, path, index, used) {
 
         const action = rule ? rule.action : 'keep';
 
-
-
-        // Le contenu mixte est copié tel quel. On parcourt aussi les champs exclus, pour reconnaître leurs règles.
-        // Un champ exclu n'est pas transformé : ses sous-règles sont seulement marquées comme reconnues.
+        // Un champ exclu n'est pas transformé.
         if (action === 'exclude') {
             const ignored = new Map();
             collect(child, childPath, ignored);
@@ -280,7 +300,7 @@ function transform(value, path, index, used) {
             );
         }
 
-        // Seuls les champs identifiés comme attributs XML sont soumis à cette restriction.
+        // Vérification des attributs XML.
         if (
             (rule?.type === 'attribute' || (name.startsWith('@') && name !== key)) &&
             (output === null || typeof output === 'object')
@@ -297,7 +317,7 @@ function transform(value, path, index, used) {
     return result;
 }
 
-// Renvoie une copie transformée ; le modèle d'origine n'est pas modifié.
+// Renvoie une copie transformée.
 function apply(model, rules) {
     const index = indexRules(rules);
     const used = new Set();
@@ -315,4 +335,59 @@ function apply(model, rules) {
     return result;
 }
 
-module.exports = { detect, apply, MappingError };
+// Prépare les règles de retour et liste les pertes.
+function invert(rules) {
+    const index = indexRules(rules);
+    const inverse = [];
+    const irreversible = [];
+
+    for (const rule of index.values()) {
+        const { sourcePath, targetPath, action } = rule;
+
+        const ancestors = sourcePath.slice(0, -1)
+            .map((_, i) => index.get(JSON.stringify(sourcePath.slice(0, i + 1))));
+
+        if (ancestors.some((parent) => parent?.action === 'exclude')) continue;
+
+        const lose = (reason) => irreversible.push({ sourcePath, reason });
+
+        if (action === 'exclude') {
+            lose('Champ exclu : ses données sont perdues.');
+            continue;
+        }
+
+        const newParent = ancestors.map((parent, i) =>
+            parent ? parent.targetPath.at(-1) : sourcePath[i]
+        );
+
+        const back = {
+            sourcePath: [...newParent, targetPath.at(-1)],
+            targetPath: [...newParent, sourcePath.at(-1)],
+            action: 'keep',
+        };
+
+        if (action === 'toArray') {
+            lose('La mise en liste ne peut pas être annulée.');
+        }
+
+        if (action === 'convert') {
+            const [original, ...others] = rule.valueTypes ?? [];
+
+            if (others.length || !['nombre', 'booléen', 'chaîne'].includes(original)) {
+                lose('Le type d’origine ne peut pas être rétabli.');
+            } else if (original !== rule.targetType) {
+                Object.assign(back, {
+                    action: 'convert',
+                    targetType: original,
+                    valueTypes: [rule.targetType],
+                });
+            }
+        }
+
+        inverse.push(back);
+    }
+
+    return { rules: inverse, irreversible };
+}
+
+module.exports = { detect, apply, invert, MappingError };
