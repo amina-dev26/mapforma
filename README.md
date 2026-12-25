@@ -3,8 +3,6 @@
 Application Web locale (Formatrix) de conversion entre XML, JSON et YAML,
 avec correspondances modifiables (Smart Mapping) et contrôle qualité.
 
-Projet de Master Informatique — module Échange de données et interopérabilité.
-
 ## Fonctionnalités
 
 - Six conversions, par une méthode manuelle (`manual`) ou par bibliothèques (`library`)
